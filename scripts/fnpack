@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# fnpack 可选包装器：统一 fnpack 二进制与证书配置目录。
+# 用法与 fnpack 一致：fnpack cert status | fnpack build ...
+# 环境变量（均可选）：
+#   FNPACK_BIN           fnpack 二进制路径，默认在 PATH 中查找 fnpack
+#   FNPACK_CONFIG_HOME   证书配置目录；设置后作为 XDG_CONFIG_HOME 传给 fnpack
+#                        （适用于 ~/.config 只读、证书需放别处的环境）
+set -euo pipefail
+FNPACK_BIN="${FNPACK_BIN:-fnpack}"
+if [[ -n "${FNPACK_CONFIG_HOME:-}" ]]; then
+  export XDG_CONFIG_HOME="$FNPACK_CONFIG_HOME"
+fi
+exec "$FNPACK_BIN" "$@"
