@@ -1,0 +1,11 @@
+{
+    ".url": {
+        "__APPNAME__.Application": {
+            "title": "__DISPLAY_NAME__",
+            "icon": "images/icon_{0}.png",
+            "type": "iframe",
+            "url": "/cgi/ThirdParty/__APPNAME__/index.cgi/",
+            "allUsers": true
+        }
+    }
+}
