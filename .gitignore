@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# 本地构建产物
+*.fpk
+*.tgz
+*.log
+
+# 编辑器 / 系统
+.DS_Store
+*.swp
