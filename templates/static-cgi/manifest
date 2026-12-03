@@ -1,0 +1,14 @@
+appname               = __APPNAME__
+version               = 1.0.0
+display_name          = __DISPLAY_NAME__
+desc                  = 静态/CGI 应用，由 fnos-fnpack 模板生成。
+platform              = all
+source                = thirdparty
+maintainer            = __MAINTAINER__
+distributor           = __MAINTAINER__
+os_min_version        = 1.0.0
+desktop_uidir         = ui
+desktop_applaunchname = __APPNAME__.Application
+ctl_stop              = false
+checkport             = false
+changelog             = 1.0.0：初始版本。
