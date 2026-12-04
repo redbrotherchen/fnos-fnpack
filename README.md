@@ -1,13 +1,14 @@
 # fnos-fnpack
 
-飞牛 fnOS `.fpk` 应用打包与审查 Agent Skill。面向 Claude / DeepSeek Harness 等支持 SKILL.md 的 Agent，覆盖从模板生成、fnpack 构建、结构预检、安全审查到设备安装验证的完整流程。
+飞牛 fnOS `.fpk` 应用打包、签名与审查 Agent Skill（v1.5.0）。面向 Claude / DeepSeek Harness 等支持 SKILL.md 的 Agent，覆盖从模板生成、fnpack 构建/签名、结构预检、安全审查、设备安装验证到已有 `.fpk` 解包改造/重新签名的完整流程。
 
 ## 能力
 
 - 静态/CGI 起手模板一键生成可安装应用
-- `fnpack create` / `build` / `cert` 全命令速查与签名流程
+- `fnpack create` / `build` / `cert` 全命令速查与签名流程（含已有 `.fpk` 解包改名 / 重新签名）
 - manifest、权限、资源、入口、图标、环境变量、生命周期脚本配置速查
 - 开放 API、文件授权、ACL、路径安全、网关身份与 Token 安全边界
+- 39 篇官方 Markdown 文档快照（2026-12-03 重抓）+ docs-index / FAQ / 更新日志
 - 启发式结构预检与安全审查脚本（Python，兼容 3.7+）
 - 对已有 `.fpk` 解包、改名/改配置、重新签名的实战流程
 
@@ -20,7 +21,7 @@ scripts/
   validate_fnos_security.py 安全启发式审查（--json 可选）
   make_static_cgi_app.py    静态/CGI 起手模板生成器
   fnpack                    可选包装器（支持 FNPACK_BIN / FNPACK_CONFIG_HOME）
-references/                 官方文档快照 + 整合开发/审查/测试/上架资料
+references/                 39 篇官方 Markdown 快照（.md）+ 整合开发/审查/测试/上架资料
 templates/
   static-cgi/               本地实测的静态/CGI 应用模板
   workbuddy/                manifest/权限/入口/生命周期/开放 API 等工程模板
