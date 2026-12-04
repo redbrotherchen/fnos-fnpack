@@ -1,14 +1,14 @@
 ---
 name: fnos-fnpack
-version: "1.3.0"
+version: "1.5.0"
 display_name: "飞牛 fnOS 应用打包与审查"
 display_name_en: "fnOS FPK Packaging & Review"
 description: |
-  把项目打包成可安装的飞牛 fnOS .fpk 应用包：提供静态/CGI 起手模板、fnpack 构建、结构预检与设备安装验证指引，并从工程审查视角检查入口、权限、开放 API、Token、文件授权与路径安全。触发：打包飞牛 app、做 fpk、fnpack、飞牛应用开发、打包 fnOS 应用、安装 fpk 到飞牛、审查 fnOS 应用。
+  把项目打包成可安装的飞牛 fnOS .fpk 应用包：提供静态/CGI 起手模板、fnpack 构建/签名、结构预检与设备安装验证指引，并从工程审查视角检查入口、权限、开放 API、Token、文件授权与路径安全；含 2026-12-03 重抓的 39 篇官方 Markdown 文档快照与工程模板。触发：打包飞牛 app、做 fpk、fnpack、飞牛应用开发、打包 fnOS 应用、安装 fpk 到飞牛、给 fpk 解包改名/重新签名、审查 fnOS 应用。
 description_zh: |
-  面向飞牛 fnOS 的 .fpk 打包、验证与安全审查技能：从模板生成、fnpack 构建、预检到设备安装，兼顾 manifest、权限、开放 API 与文件访问边界。
+  面向飞牛 fnOS 的 .fpk 打包、签名、验证与安全审查技能：从模板生成、fnpack 构建/签名、预检到设备安装，兼顾 manifest、权限、开放 API、文件访问边界与已有包解包改造。
 description_en: |
-  Package, verify, and review fnOS .fpk apps: starter template, fnpack build, preflight checks, device install guidance, API token safety, and file-access boundaries.
+  Package, sign, verify, and review fnOS .fpk apps: starter template, fnpack build/sign, preflight checks, device install guidance, API token safety, file-access boundaries, and reworking existing .fpk packages.
 agent_created: true
 metadata:
   tags: [fnos, 飞牛, fnpack, fpk, 应用打包, 安全审查, nas]
@@ -19,7 +19,8 @@ metadata:
 
 # 飞牛 fnOS 应用打包（fnos-fnpack）
 
-> **环境约定**：下文 `$SKILL_DIR` 指本技能所在目录。`fnpack` 需可在 PATH 中调用，或用环境变量 `FNPACK_BIN` 指向二进制；可选包装器 `$SKILL_DIR/scripts/fnpack` 支持 `FNPACK_BIN` / `FNPACK_CONFIG_HOME` 自定义。设备侧用你已授权的 fnOS CLI（下文记作 `$CLI`）。不同环境的 fnpack 版本、证书位置、CLI 路径各不相同，实际参数以本机 `fnpack --help` / `$CLI --help` 为准，不要照抄示例。
+> **环境约定**：下文 `$SKILL_DIR` 指本技能所在目录。`fnpack` 需可在 PATH 中调用，或用环境变量 `FNPACK_BIN` 指向二进制；可选包装器 `$SKILL_DIR/scripts/fnpack` 支持 `FNPACK_BIN` / `FNPACK_CONFIG_HOME` 自定义（适用于 `~/.config` 只读、证书需放别处的环境）。正式包需先导入开发者证书后 `fnpack build` 签名，`--nosign` 仅用于本地自测；设备侧用你已授权的 fnOS CLI（下文记作 `$CLI`）。不同环境的 fnpack 版本、证书位置、CLI 路径各不相同，实际参数以本机 `fnpack --help` / `$CLI --help` 为准，不要照抄示例。
+
 
 把代码打包成可安装到飞牛 fnOS 的 `.fpk` 应用包，并对入口、权限、开放 API 与文件访问做基本审查。知识来源：飞牛应用开放平台官方文档 <https://developer.fnnas.com/docs/guide/>，以及社区开源技能的工程原则与安全审查要点（已提炼整合）。
 
@@ -31,13 +32,13 @@ metadata:
 - **fnpack**：从官方下载页 <https://developer.fnnas.com/docs/cli/fnpack/> 安装对应平台二进制并加入 `PATH`。不同版本的子命令和参数可能不同，动手前用 `fnpack --help` 确认；不要照抄其他环境的参数。
 - **签名**：正式分发包需要开发者证书（`fnpack cert import ...` 后正常 `fnpack build`）；`--nosign` 仅用于本地自测，不可当作可上架包。
 - **证书准备**：正式分发包需开发者证书。先 `fnpack cert import -key <私钥> -crt <证书>` 导入，再用 `fnpack cert status` 确认 ready。若 `~/.config` 只读，可用 `XDG_CONFIG_HOME` 指向可写目录（包装器支持 `FNPACK_CONFIG_HOME`）。证书过期或换机器后需重新导入。
+- **安全审查脚本**：`scripts/validate_fnos_security.py`（本地已有，与 fnos-developer 的 `validate_fnos_project.py` 同源；本地版更贴近实测：允许 wizard 缺失、appname 占位符不误报）。
 - **架构**：`platform=x86|arm|all`。`all` 只适用于不含架构相关二进制或镜像的包；有原生二进制或 Docker 镜像时必须确认目标设备架构。
 - **路径**：脚本中一律使用 `TRIM_APPDEST` / `TRIM_PKGETC` / `TRIM_PKGVAR` / `TRIM_SERVICE_PORT` 等环境变量，不硬编码安装路径。
 - **最小权限**：`config/privilege` 默认 `run-as=package`；`api-scope`、`join-groups`、`config/resource` 只声明实际用到的项；root 只用于必需的特权准备，长期服务进程应降权运行。
 - **身份与文件**：网关登录态不等于业务授权；用户身份只信 `X-Trim-*`，授权目录不等于所有登录用户可访问，路径一律视为不可信输入。
 - **Token**：只在后端内存读取 `TRIM_API_TOKEN`，不持久化、不打印、不下发前端。
 - **验证边界**：预检和启发式审查都不替代 `fnpack build` 与真机测试。
-- **安全审查脚本**：`scripts/validate_fnos_security.py`（本地已有，与 fnos-developer 的 `validate_fnos_project.py` 同源；本地版更贴近实测：允许 wizard 缺失、appname 占位符不误报）。
 - **设备端安装**：优先使用已授权的设备管理 CLI（下例记为 `$CLI`）调用应用中心接口；`appcenter-cli` 需要设备上的 trimrpc socket 权限，普通开发机会话通常不可用。
 
 ## 2. 快速流程
@@ -56,13 +57,24 @@ python3 "$SKILL_DIR/scripts/check_fpk_project.py" ./HelloFnos
 # 3b) 涉及开放 API / 网关 / 文件授权时追加安全审查
 python3 "$SKILL_DIR/scripts/validate_fnos_security.py" ./HelloFnos
 
-# 4) 打包（FNPACK = $SKILL_DIR/scripts/fnpack 包装器，已带证书配置）
-FNPACK="$SKILL_DIR/scripts/fnpack"
-(cd HelloFnos && "$FNPACK" build)           # 正式包：自动用已导入的开发者证书签名
-(cd HelloFnos && "$FNPACK" build --nosign)  # 仅本地自测，不可上架
+# 4) 打包
+(cd HelloFnos && fnpack build)              # 正式包（需证书）
+(cd HelloFnos && fnpack build --nosign)     # 仅自测，若当前版本支持
 ```
 
 普通应用（有后端）用 `fnpack create myapp`；无桌面入口的服务用 `fnpack create myapp --without-ui`；Docker Compose 应用用 `fnpack create myapp --template docker`。
+
+要提交上架时再补一步签名（`fnpack` ≥ 1.3.3 才支持 `cert` 与签名构建）：
+
+```bash
+openssl version && fnpack cert --help      # 先确认工具支持签名
+openssl req -new -newkey rsa:2048 -nodes -keyout developer.key -out developer.csr
+# 用 CSR 在开发者中心换发证书，拿到 developer.crt 后导入
+fnpack cert import -crt ./developer.crt    # 私钥变了就连同 -key 一起导入
+(cd HelloFnos && fnpack build)             # 已导入证书时 build 即签名包
+```
+
+本地自测用 `--nosign` 打包时，系统手动安装会提示「未经验证应用」；提交审核必须用有效证书签名的包。细节见 `references/quick-started__app-signing.md`。
 
 ## 3. 包目录结构
 
@@ -155,6 +167,8 @@ checkport=false
 - **路径边界**：用真实路径解析确认目标位于授权根目录内，并检查父目录；只判断字符串里有没有 `..` 不够，符号链接也要处理。
 - **命令安全**：不把用户路径拼进 shell；必须调用外部程序时使用参数数组。
 - **前端授权**：若使用 JS SDK，独立浏览器场景由用户点击触发授权，校验 `state` 与 `postMessage` 的 `origin`，回调 URL 不放敏感数据。
+- **Scope 声明**：调用开放能力前要在包内声明对应 Scope（如 `trim.file.sharedAccess`、`trim.file.userAccess`），系统据此判断能否申请/调用；前后端调用规则、认证头与错误码见 `references/api__calling.md`、`references/api__error-codes.md`。
+- 逐功能细节：`references/api__authorization__*.md`（共享/个人授权、ACL、路径转换）、`references/api__page__*.md`（打开页面与宿主交互）、`references/api__platform-config.md`（语言/主题/系统版本）。
 
 ## 8. 生命周期脚本
 
@@ -191,7 +205,7 @@ checkport=false
 
 ## 12. 静态/CGI 起手模板
 
-`$SKILL_DIR/scripts/make_static_cgi_app.py <AppName> <目标目录> [--display-name 名称] [--maintainer 名称]` 会生成一套可直接构建的静态/CGI 应用，包括：
+`$SKILL_DIR/scripts/make_static_cgi_app.py <AppName> <目标目录> [--display-name 名称] [--maintainer 名称]` 会从 `$SKILL_DIR/templates/static-cgi.zip` 解压并生成一套可直接构建的静态/CGI 应用，包括：
 
 - `manifest`：`platform=all`、`ctl_stop=false`、`checkport=false`
 - `app/ui/config`：`type=iframe`，`url=/cgi/ThirdParty/<AppName>/index.cgi/`
@@ -272,7 +286,7 @@ $CLI app status myapp
   - 包根 `ui/` 可能被当成普通目录，入口扫描不到；
   - 包根 `app/ui/` 会被 `app.tgz` 覆盖掉；
   - `app.tgz` 里如果没有 `ui/`，最终 `target/ui/` 根本不存在。
-- **正确做法（picoclaw 式）**：把入口文件放进 **app.tgz 顶层 `ui/`**：
+- **正确做法（推荐布局）**：把入口文件放进 **app.tgz 顶层 `ui/`**：
   ```text
   app.tgz:
     ui/config
@@ -297,7 +311,7 @@ $CLI app status myapp
 ### 15.3 Node 运行时与跨平台原生模块
 
 - **Node.js 与 DSH 分离**：`install_dep_apps=nodejs_v24`，不内置 Node。生命周期脚本和 launcher 把 `/var/apps/nodejs_v24/target/bin` 加入 PATH。
-- **不要假设 npm optionalDependencies 会按目标架构打包**：在 ARM 构建机执行 `npm install @deepseek-ai/dsh` 只会拿到 `linux-arm64-gnu`。x86 包必须显式下载 `node-addon-require-builtin-linux-x64-gnu@0.1.10`，ARM 包显式下载 `node-addon-require-builtin-linux-arm64-gnu@0.1.10`。
+- **不要假设 npm optionalDependencies 会按目标架构打包**：在 ARM 构建机执行 `npm install <你的 Node 应用包>` 只会拿到 `linux-arm64-gnu`。x86 包必须显式下载 `node-addon-require-builtin-linux-x64-gnu@0.1.10`，ARM 包显式下载 `node-addon-require-builtin-linux-arm64-gnu@0.1.10`。
 - `npm install <x64 原生包>` 在 ARM 主机会 EBADPLATFORM。正确做法：从 registry 查元数据，直接下载 tarball，校验 `dist.integrity`（sha512 base64），解压到 `node_modules/<package-name>`。
 - 打包后必须检查目标架构 `.node` 文件是否存在，例如 `server/node_modules/node-addon-require-builtin-linux-x64-gnu/prebuilt/linux-x64-gnu-napi-v9.node`。
 - DSH 插件管理直接 `spawn pnpm`，即使不内置 Node 也必须内置 pnpm：下载 `pnpm@10.14.0` tarball、校验、解压到 `server/node_modules/pnpm`，创建 `bin/pnpm` 启动器用 nodejs_v24 的 node 执行 `pnpm.cjs`。
@@ -305,8 +319,8 @@ $CLI app status myapp
 ### 15.4 Web 服务 / 代理常见致命错误
 
 - **HTML 注入与 Content-Encoding**：代理若改写 HTML（注入 Polyfill/脚本），向上游必须 `Accept-Encoding: identity`，回浏览器必须删除 `Content-Encoding` 并重算 `Content-Length`。否则浏览器报 `net::ERR_CONTENT_DECODING_FAILED`，curl 200 但 DOM 为空、WebUI 打不开。
-- **WebSocket upgrade 必须原样透传**：WebUI 通过 `/api/remote.mux` 一类 WebSocket 建立 RPC。代理不能伪造 `HTTP/1.1 101` 固定头，必须把上游 status/statusMessage/headers（尤其 `Sec-WebSocket-Accept`）原样写回，正确转发 `head` 后双向 pipe。否则报 `Invalid Sec-WebSocket-Accept`，页面能下载但前端不初始化。
-- **浏览器端 loopback 判断**：部分前端 client 的 `isLoopback` 会让 LAN/iframe 页面拒绝初始化；需要把 client.js 中 `isLoopback` 改为 true。
+- **WebSocket upgrade 必须原样透传**：DSH WebUI 通过 `/api/remote.mux` WebSocket 建立 RPC。代理不能伪造 `HTTP/1.1 101` 固定头，必须把上游 status/statusMessage/headers（尤其 `Sec-WebSocket-Accept`）原样写回，正确转发 `head` 后双向 pipe。否则报 `Invalid Sec-WebSocket-Accept`，页面能下载但前端不初始化。
+- **浏览器端 loopback 判断**：DSH client 的 `isLoopback` 会让 LAN/iframe 页面拒绝初始化；需要把 client.js 中 `isLoopback` 改为 true。
 - **LAN IP 与网关放行**：把本机 LAN IP、推导出的网关 `x.x.x.1` 加入 `--trusted-host`；代理按 LAN 网段放行，应对路由器 IP 伪装。
 - **代理监听地址**：只绑定第一个 LAN IP 会导致其他 LAN IP 访问 connection reset。应监听 `0.0.0.0:${wizard_port}`，后端服务监听 `127.0.0.1:${wizard_port+1}`。
 
@@ -339,24 +353,24 @@ $CLI app status myapp
 
 ---
 
-> 上节为 deepin 本机 DSH 环境实测经验，与源 1.3.0 的通用安全审查内容并存；具体命令以本机工具 `--help` 为准。
+> 上节为 DSH 环境实测经验，与源 1.5.0 的通用安全审查内容并存；具体命令以本机工具 `--help` 为准。
 
 ## 16. 给已有 .fpk 重新签名（2026-12-03 实测）
 
-场景：手上只有别人做的 `.fpk`（如 `MyApp-1.0-{arm,x86}.fpk`，原包未签名、无 `META-INF/`），要用自己的证书重签。`fnpack` 没有 re-sign 子命令，`fnpack build` 只能吃**源目录**，所以要解包还原再打包。
+场景：手上只有别人做的 `.fpk`（如 `ExampleApp-4.1.3-{arm,x86}-webui.fpk`，原包未签名、无 `META-INF/`），要用自己的证书重签。`fnpack` 没有 re-sign 子命令，`fnpack build` 只能吃**源目录**，所以要解包还原再打包。
 
 **正确步骤**（两个架构各做一遍）：
 ```bash
 BASE=./resign && mkdir -p $BASE/{arm,x86}/src $BASE/out/{arm,x86}
 # 1) 解包 fpk（它就是 gzip tar）
-tar xf MyApp-1.0-arm.fpk -C $BASE/arm/src
+tar xf ExampleApp-4.1.3-arm-webui.fpk -C $BASE/arm/src
 # 2) 关键：把 app.tgz 完整解压到 app/ 目录，并删掉根 app.tgz
 #    fnpack build 会重新压缩 app/ 生成 app.tgz；若源目录没有 app/ 会报
 #    `lstat /tmp/fnpack.build-*/bin: no such file or directory` 而失败。
 mkdir -p $BASE/arm/src/app && tar xf $BASE/arm/src/app.tgz -C $BASE/arm/src/app
 rm -f $BASE/arm/src/app.tgz
 # 3) 用带证书的包装器签名打包（输出到独立目录，避免覆盖原包）
-(cd $BASE/out/arm && $SKILL_DIR/scripts/fnpack build -d $BASE/arm/src)   # 或直接用 fnpack
+(cd $BASE/out/arm && $SKILL_DIR/scripts/fnpack build -d $BASE/arm/src)
 ```
 
 **坑点**：
@@ -367,11 +381,11 @@ rm -f $BASE/arm/src/app.tgz
 
 ## 17. 从已有 .fpk 解包改造（改名 / 改配置）并重新签名（2026-12-03 实测）
 
-场景：手上只有现成 `.fpk`，要改包名或配置再重签（例如把 `OldApp` 改名 `new-app`，显示名与共享目录名保持 `OldApp`）。流程 = 第 16 节的解包重签 + 字段改写。两个架构各做一遍。
+场景：手上只有现成 `.fpk`，要改包名或配置再重签（本次把 `ExampleApp` 改名 `example-app`，显示名与共享目录名保持 `ExampleApp`）。流程 = 16 的解包重签 + 字段改写。两个架构各做一遍。
 
 **标准步骤**：
 ```bash
-BASE=./rename && mkdir -p $BASE/src $BASE/app $BASE/out
+BASE=~/workspace/tx-rename && mkdir -p $BASE/src $BASE/app $BASE/out
 # 1) 解包 fpk（gzip tar）到 src，同时把 app.tgz 解压到独立的 app/ 工作目录
 tar xf Old.fpk -C $BASE/src
 mkdir -p $BASE/app && tar xf $BASE/src/app.tgz -C $BASE/app
@@ -394,7 +408,7 @@ cp -a $BASE/app $BASE/src/app
 | `config/resource`（**两份**） | `permission.rw/ro` 中的应用用户名 | **必改** | `run-as=package` 省略 username 时系统按 appname 生成应用用户，不改则新应用读不到自己的共享目录 |
 | `config/resource`（两份） | `data-share.shares[].name` | 不改 | 共享目录名，用户可见；改名会丢数据/路径 |
 | `app/template/settings.tpl` | `/var/apps/<旧名>/shares/...` | 视情况 | 若共享目录名不变则路径不变 |
-| `app/www/javascript/*.js` | 产品名/JS 对象名（如 `OldApp.xxx`） | 不改 | 属于软件本身，与包名无关 |
+| `app/www/javascript/*.js` | 产品名/JS 对象名（如 `ExampleApp.xxx`） | 不改 | 属于软件本身，与包名无关 |
 
 **最大的坑：`config/resource` 有两份**
 - 一份在 fpk 根 `src/config/resource`，一份在 app.tgz 内 `app/config/resource`；**安装时以 app.tgz 内为准**。
@@ -408,30 +422,36 @@ cp -a $BASE/app $BASE/src/app
 - `tar tf app.tgz | wc -l` 与原包一致，确认没丢 bin/www 等大文件
 - `fnpack build` 前跑 `check_fpk_project.py`，应 0 error
 
+
 ## 18. 参考资料（按需加载，不要一次全读）
 
-### 18.1 官方文档快照（早期抓取，字段/CLI 基础）
+### 18.1 官方文档快照（2026-12-03 重抓，Markdown 版）
 
-- `references/cli__fnpack.txt`、`references/cli__appcentercli.txt` — fnpack / appcenter-cli 命令说明
-- `references/core-concepts__manifest.txt` — manifest 字段清单
-- `references/core-concepts__*.txt` — 入口 / CGI / 网关 / 权限 / 资源 / 环境变量 / 向导 / 依赖 / 中间件 / 运行时 / 图标
-- `references/quick-started__*.txt` — 快速开始 / 测试 / 上架 / 框架
-- `references/examples__native.txt`、`references/examples__docker.txt` — 官方 Native / Docker 完整案例
-- `references/urls.txt` — 已抓取的官方文档 URL 清单
+> 原 `.txt` 抓取快照已由重抓的 `.md` 替换并删除；首页索引 `references/docs-index.md` 含官方 llms.txt 目录与「本地文件 ↔ 官方页面」对照表。文本无变化时按文件名查阅；判断接口/字段是否变更先看 `references/update-log__index.md`。
 
-### 18.2 整合开发 / 审查资料（来自 fnos-developer + fnos-app-development，2026-11-30 并入）
+- `references/docs-index.md` — 官方文档索引 + 本地快照对照表（先读这个找文件）
+- `references/guide__index.md`、`references/ai-guide__index.md` — 开发者文档总览、把文档/开放 API 交给 AI 助手的方式
+- `references/quick-started__prerequisites.md`、`create-application.md`、`test-application.md`、`publish-application.md`、`app-signing.md` — 从准备到上架完整路径（签名另见 `quick-started__app-signing.md`）
+- `references/cli__fnpack.md`、`references/cli__appcentercli.md` — fnpack 打包签名 / appcenter-cli 装机测试
+- `references/core-concepts__*.md` — manifest、privilege、resource、app-entry、index-cgi（旧页面）、gateway-registration、wizard、dependency、middleware、runtime、icon、framework、environment-variables
+- `references/api__*.md` — 开放 API 全系列：overview、calling、error-codes、platform-config、authorization（overview/shared-access/user-access/file-acl/path-convert）、page（routing/ui）
+- `references/examples__native.md`、`references/examples__docker.md` — Native / Docker 完整案例
+- `references/faq__index.md` — 常见问题（platform、权限、上架审核等高频坑）
+- `references/update-log__index.md` — 官方文档与开放 API 更新日志
+- 注意：`core-concepts__index-cgi.md` 是旧版页面，官方已下线（原地址跳转统一网关），文件内保留旧要点。
 
-> 以下为社区技能的工程化提炼，与官方快照互补；版本、地址、新增 API 以官方文档与本机 `fnpack --help` 为准。
+### 18.2 本地整合开发 / 审查资料（来自 fnos-developer + fnos-app-development）
+
+> 与官方快照互补；版本、地址、新增 API 以官方文档与本机 `fnpack --help` 为准。
 
 - `references/dev-guide.md` — 应用框架、manifest 全字段、权限、资源、环境变量、生命周期脚本（按意图读对应章节）
 - `references/advanced.md` — 访问模型决策、统一网关与 WebSocket、应用入口进阶、index.cgi、依赖、中间件、运行时、图标规范
-- `references/open-api.md` — **完整开放 API 参考**：Scope、JS SDK（`@trimjs/web-app`）、后端 Unix Socket API、共享/用户授权、ACL 检查、路径转换、页面路由 / 交互、平台配置、错误码
-- `references/open-api-fnos-developer.md` — 开放 API 另一份官方快照（2026-08-06，系统 1.2.0401 / 宿主 1.34.0 起支持），用于交叉核对
+- `references/open-api.md` — 完整开放 API 参考：Scope、JS SDK（`@trimjs/web-app`）、后端 Unix Socket API、共享/用户授权、ACL、路径转换、页面路由/交互、平台配置、错误码
+- `references/open-api-fnos-developer.md` — 开放 API 另一份官方快照（2026-08-06），用于交叉核对
 - `references/examples.md` — HelloFnos 完整流程、CGI 模板、后端/前端调用、网关型 Native 骨架、Docker 要点
 - `references/build-test.md` — 构建、安装、权限、开放 API、生命周期、常见问题定位、发布前测试矩阵
 - `references/release.md` — 安装测试、入口排查、重复测试循环、上架流程与发布材料
 - `references/security-review.md`、`references/package-model.md` — 安全审查清单、应用包模型
-- `references/development-safety.md` — 开源技能提炼的开发与审查要点（fnpack 1.3.0 源自带）
 - `references/GENERATION.md` — 来源 / 快照版本与「生成层 / 手写层」边界说明
 
 ### 18.3 可复制工程模板（`templates/`）
@@ -451,9 +471,11 @@ cp -a $BASE/app $BASE/src/app
 
 | 任务关键词 | 优先加载 |
 | --- | --- |
-| 开放 API、Scope、JS SDK、后端 Unix Socket、文件授权、ACL、convertPath、错误码 | `references/open-api.md`（必要时 `open-api-fnos-developer.md`） |
+| 开放 API、Scope、JS SDK、后端 Unix Socket、文件授权、ACL、convertPath、错误码 | `references/api__*.md`（ overview / calling / authorization / page / error-codes / platform-config）；交叉核对 `references/open-api.md` |
 | 生命周期、install_callback、cmd/main、PID、守护进程、目录删除边界 | `references/dev-guide.md` 对应章节 + `references/advanced.md` + 本文件第 8 节 |
-| 统一网关、WebSocket、X-Trim-*、入口、fileTypes | `references/advanced.md` 对应章节 |
-| 测试矩阵、排错（入口打不开 / 401 / 403 / 授权成功但读不到文件）、上架材料 | `references/build-test.md`、`references/release.md` |
+| 统一网关、WebSocket、X-Trim-*、入口、fileTypes | `references/core-concepts__gateway-registration.md`、`core-concepts__app-entry.md` + `references/advanced.md` |
+| 测试矩阵、排错（入口打不开 / 401 / 403 / 授权成功但读不到文件）、上架材料 | `references/quick-started__test-application.md`、`quick-started__publish-application.md`、`references/faq__index.md` |
+| 索引 CGI 入口（旧版） | `references/core-concepts__index-cgi.md`（官方已下线页面的旧要点） |
+| 签名 / 证书导入 | `references/quick-started__app-signing.md` + `references/quick-started__create-application.md` |
 | 写 manifest / privilege / resource / UI / 后端 API / 前端授权代码 | `templates/workbuddy/` 对应模板 |
-| 安全审查 | 本文件第 7 节 + `references/security-review.md`、`references/development-safety.md`；启发式扫描用 `scripts/validate_fnos_security.py` |
+| 安全审查 | 本文件第 7 节 + `references/development-safety.md`、`security-review.md`；启发式扫描用 `scripts/validate_fnos_security.py` |
