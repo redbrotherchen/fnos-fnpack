@@ -1,10 +1,10 @@
 ---
 name: fnos-fnpack
-version: "1.5.0"
+version: "1.6.0"
 display_name: "飞牛 fnOS 应用打包与审查"
 display_name_en: "fnOS FPK Packaging & Review"
 description: |
-  把项目打包成可安装的飞牛 fnOS .fpk 应用包：提供静态/CGI 起手模板、fnpack 构建/签名、结构预检与设备安装验证指引，并从工程审查视角检查入口、权限、开放 API、Token、文件授权与路径安全；含 2026-12-03 重抓的 39 篇官方 Markdown 文档快照与工程模板。触发：打包飞牛 app、做 fpk、fnpack、飞牛应用开发、打包 fnOS 应用、安装 fpk 到飞牛、给 fpk 解包改名/重新签名、审查 fnOS 应用。
+  把项目打包成可安装的飞牛 fnOS .fpk 应用包：提供静态/CGI 起手模板、fnpack 构建/签名、结构预检与设备安装验证指引，并从工程审查视角检查入口、权限、开放 API、Token、文件授权与路径安全；含 2026-12-03 重抓的 39 篇官方 Markdown 文档快照与工程模板。触发：打包飞牛 app、做 fpk、fnpack、飞牛应用开发、打包 fnOS 应用、安装 fpk 到飞牛、给 fpk 解包改名/重新签名、从 docker 镜像提取应用、审查 fnOS 应用。
 description_zh: |
   面向飞牛 fnOS 的 .fpk 打包、签名、验证与安全审查技能：从模板生成、fnpack 构建/签名、预检到设备安装，兼顾 manifest、权限、开放 API、文件访问边界与已有包解包改造。
 description_en: |
@@ -423,9 +423,24 @@ cp -a $BASE/app $BASE/src/app
 - `fnpack build` 前跑 `check_fpk_project.py`，应 0 error
 
 
-## 18. 参考资料（按需加载，不要一次全读）
+## 18. 子技能：从 Docker 镜像提取应用并打成 fpk
 
-### 18.1 官方文档快照（2026-12-03 重抓，Markdown 版）
+只发布 Docker 镜像、商店没有对应版本时，用子技能 `subskills/docker-image-to-fpk/`（2026-12-05 实机验证，transmission 4.1.4）：
+
+- `subskills/docker-image-to-fpk/SKILL.md` — 三条前置判断（架构 / libc / glibc 版本）、musl 自带 loader 与 glibc RPATH 两条启动路线、fpk 组装清单、验证步骤与常见坑。
+- `subskills/docker-image-to-fpk/scripts/extract_from_image.sh` — 一条命令取二进制 + 依赖实体 + soname 软链 + musl 加载器 + `ossl-modules`；支持 `PLATFORM=linux/amd64` 跨架构取文件。已在 linuxserver/transmission:4.1.4 实测通过。
+- `subskills/docker-image-to-fpk/references/case-transmission-4.1.4.md` — 实测案例：Alpine/musl 二进制的 403 白名单根因、daemon 退出写回配置要 `stop → 改 → start`、`settings.json` 权限坑、`app install-fpk` 带非空向导参数 10030 的对照结论。
+
+要点速记：
+
+- musl 镜像（`/lib/ld-musl-*.so.1`）**不要改二进制**，用 `lib/ld-musl-*.so.1 --library-path lib bin/app` 启动；glibc 镜像用 `patchelf --set-rpath '$ORIGIN/../lib'`。
+- 依赖用**镜像内的** ldd / loader `--list` 解析，宿主 ldd 对 musl 二进制会给假结果。
+- `app/lib` 的 soname 软链必须保留；用到 OpenSSL 3 provider 要带 `ossl-modules` 并 `export OPENSSL_MODULES`。
+- 镜像里的 s6-overlay / entrypoint / supervisord 全部丢弃，生命周期交给 `cmd/main`。
+
+## 19. 参考资料（按需加载，不要一次全读）
+
+### 19.1 官方文档快照（2026-12-03 重抓，Markdown 版）
 
 > 原 `.txt` 抓取快照已由重抓的 `.md` 替换并删除；首页索引 `references/docs-index.md` 含官方 llms.txt 目录与「本地文件 ↔ 官方页面」对照表。文本无变化时按文件名查阅；判断接口/字段是否变更先看 `references/update-log__index.md`。
 
@@ -440,7 +455,7 @@ cp -a $BASE/app $BASE/src/app
 - `references/update-log__index.md` — 官方文档与开放 API 更新日志
 - 注意：`core-concepts__index-cgi.md` 是旧版页面，官方已下线（原地址跳转统一网关），文件内保留旧要点。
 
-### 18.2 本地整合开发 / 审查资料（来自 fnos-developer + fnos-app-development）
+### 19.2 本地整合开发 / 审查资料（来自 fnos-developer + fnos-app-development）
 
 > 与官方快照互补；版本、地址、新增 API 以官方文档与本机 `fnpack --help` 为准。
 
@@ -454,7 +469,7 @@ cp -a $BASE/app $BASE/src/app
 - `references/security-review.md`、`references/package-model.md` — 安全审查清单、应用包模型
 - `references/GENERATION.md` — 来源 / 快照版本与「生成层 / 手写层」边界说明
 
-### 18.3 可复制工程模板（`templates/`）
+### 19.3 可复制工程模板（`templates/`）
 
 - `templates/static-cgi/` — 本地实测的静态 / index.cgi 起手模板（见第 12 节）
 - `templates/workbuddy/` — 来自 fnos-developer 的 8 个模板，按场景选用：
@@ -467,7 +482,7 @@ cp -a $BASE/app $BASE/src/app
   | `node-trim-api-client.mjs` | 后端经 Unix Socket 调用开放 API 的 Node 客户端（需替换 appName 并收敛 req 白名单） |
   | `frontend-auth-flow.ts` | 前端 `@trimjs/web-app` 授权回调 / state / origin 校验流程 |
 
-### 18.4 按需加载索引（任务关键词 → 文件）
+### 19.4 按需加载索引（任务关键词 → 文件）
 
 | 任务关键词 | 优先加载 |
 | --- | --- |
@@ -479,3 +494,4 @@ cp -a $BASE/app $BASE/src/app
 | 签名 / 证书导入 | `references/quick-started__app-signing.md` + `references/quick-started__create-application.md` |
 | 写 manifest / privilege / resource / UI / 后端 API / 前端授权代码 | `templates/workbuddy/` 对应模板 |
 | 安全审查 | 本文件第 7 节 + `references/development-safety.md`、`security-review.md`；启发式扫描用 `scripts/validate_fnos_security.py` |
+| 从 Docker 镜像提取二进制 / 商店没有的软件 / musl 或 glibc 启动 | `subskills/docker-image-to-fpk/SKILL.md` + 提取脚本 + 案例 |
