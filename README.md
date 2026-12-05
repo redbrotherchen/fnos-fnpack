@@ -1,6 +1,6 @@
 # fnos-fnpack
 
-飞牛 fnOS `.fpk` 应用打包、签名与审查 Agent Skill（v1.5.0）。面向 Claude / DeepSeek Harness 等支持 SKILL.md 的 Agent，覆盖从模板生成、fnpack 构建/签名、结构预检、安全审查、设备安装验证到已有 `.fpk` 解包改造/重新签名的完整流程。
+飞牛 fnOS `.fpk` 应用打包、签名与审查 Agent Skill（v1.6.0）。面向 Claude / DeepSeek Harness 等支持 SKILL.md 的 Agent，覆盖从模板生成、fnpack 构建/签名、结构预检、安全审查、设备安装验证到已有 `.fpk` 解包改造/重新签名的完整流程。
 
 ## 能力
 
@@ -11,11 +11,14 @@
 - 39 篇官方 Markdown 文档快照（2026-12-03 重抓）+ docs-index / FAQ / 更新日志
 - 启发式结构预检与安全审查脚本（Python，兼容 3.7+）
 - 对已有 `.fpk` 解包、改名/改配置、重新签名的实战流程
+- 子技能 `docker-image-to-fpk`：从 Docker 镜像（Alpine/musl 或 Debian/glibc）提取二进制与依赖库，重打成 fpk（含提取脚本与 transmission 4.1.4 实测案例）
 
 ## 目录结构
 
 ```
-SKILL.md                    技能主文档（按需加载，含 18 个章节）
+SKILL.md                    技能主文档（按需加载，含 19 个章节）
+subskills/
+  docker-image-to-fpk/      子技能：Docker 镜像 → fpk（SKILL.md + scripts/extract_from_image.sh + 实测案例）
 scripts/
   check_fpk_project.py      结构预检（只读，build 前先跑）
   validate_fnos_security.py 安全启发式审查（--json 可选）
